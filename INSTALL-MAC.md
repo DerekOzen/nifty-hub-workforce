@@ -36,7 +36,7 @@ You only do steps 6 to 9 once.
     *"Nifty Hub Workforce wants access to control Google Chrome"*. Click **Allow**. This lets it read
     the website name only.
 14. **Keychain** (if asked): enter your Mac password and click **Always Allow**.
-15. **Notifications** (if asked): click **Allow**, so you see when a screenshot is taken.
+15. **Notifications** (if asked): click **Allow**, so you see a reminder when you clock on.
 
 ## 4. Use it
 
@@ -47,8 +47,8 @@ The Nifty Hub icon sits in the **menu bar at the top-right** of your screen. Cli
 hours), grey = clocked off, red = offline or a problem.
 
 **What is recorded, only while you are clocked on:** which apps you use, the names of websites (never
-full addresses), and a screenshot every few minutes with a notification each time. Nothing is
-recorded while you are clocked off or on a break. It never records what you type, passwords,
+full addresses), and frequent screenshots of all your screens. The icon's green dot shows when you
+are being recorded. Nothing is recorded while you are clocked off or on a break. It never records what you type, passwords,
 messages, your microphone or your camera.
 
 **Problems?**

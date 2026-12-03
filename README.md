@@ -1,8 +1,8 @@
-# Nifty Hub Workforce (Windows desktop agent)
+# Nifty Hub Workforce (Windows and Mac desktop agent)
 
 A small system-tray app that clocks employees on and off in Nifty Hub and, while they are clocked
-on, records which applications and websites are used and takes a screenshot every 2 minutes
-(interval set by the Nifty Hub policy). It talks only to `https://niftyhub.ai/functions/workforceAgent`.
+on, records which applications and websites are used and takes frequent screenshots
+(interval set by the Nifty Hub policy; 30 seconds from December 2026). It talks only to `https://niftyhub.ai/functions/workforceAgent`.
 
 ## Getting the installer
 
@@ -35,8 +35,10 @@ Step-by-step guides for staff: [Windows](INSTALL-WINDOWS.md) and [Mac](INSTALL-M
   clearly an http(s) address with a known suffix records the browser only.
 - No keyboard hooks, clipboard access, microphone, camera or page content.
 - The foreground window is not even looked at while clocked off or on a break.
-- Screenshots: only while clocked on, active, inside working hours, unlocked, not on a secure
-  desktop, and not when an excluded app or domain is in front. A notification is shown every time.
+- Screenshots: all screens in one image, only while clocked on, active, inside working hours,
+  unlocked, not on a secure desktop, and not when an excluded app, an excluded domain or an
+  unconfirmed browser site is in front. Staff are told by the accepted policy, a notice at every
+  clock-on and the always-visible tray icon (green while recording); there is no pop-up per screenshot.
 - Device token: Windows Credential Manager only. Offline queue: SQLite with every record sealed
   with AES-256-GCM; the key is wrapped with DPAPI for the signed-in Windows user.
 - The local log records only operational events (no titles, URLs, domains, tokens or content).

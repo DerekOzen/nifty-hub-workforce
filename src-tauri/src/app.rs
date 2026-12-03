@@ -66,7 +66,7 @@ struct WinPlatform {
 
 impl Platform for WinPlatform {
     fn capture_screenshot(&mut self) -> anyhow::Result<CapturedImage> {
-        capture::capture_cursor_monitor()
+        capture::capture_all_screens()
     }
     fn notify(&mut self, title: &str, body: &str) {
         notify(&self.app, title, body);
@@ -311,7 +311,7 @@ async fn engine(mut agent: Agent<HttpTransport, WinPlatform>, mut rx: mpsc::Unbo
                         let r = agent.clock_on(now, None).await;
                         match (&r, reply.is_some()) {
                             (Ok(ClockOnResult::Started), _) => {
-                                notify(&app, "Clocked on", "Activity and screenshots are being recorded until you clock off.");
+                                notify(&app, "Clocked on", "Your activity and frequent screenshots of your screens are being recorded until you clock off.");
                                 check_capture_permission(&app);
                             }
                             (Ok(ClockOnResult::NeedsAcknowledgement), _) => open_window(&app, Prompt::Policy),
@@ -333,7 +333,7 @@ async fn engine(mut agent: Agent<HttpTransport, WinPlatform>, mut rx: mpsc::Unbo
                         let started = r.is_ok() && agent.is_clocked_on();
                         let _ = reply.send(r);
                         if started {
-                            notify(&app, "Clocked on", "Activity and screenshots are being recorded until you clock off.");
+                            notify(&app, "Clocked on", "Your activity and frequent screenshots of your screens are being recorded until you clock off.");
                             check_capture_permission(&app);
                         }
                     }

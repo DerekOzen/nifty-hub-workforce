@@ -59,10 +59,10 @@ mod tests {
     #[test]
     fn screenshot_is_a_small_jpeg() {
         // CI machines normally have a desktop; skip quietly if this one doesn't.
-        match super::capture::capture_cursor_monitor() {
+        match super::capture::capture_all_screens() {
             Ok(img) => {
                 assert_eq!(&img.jpeg[..2], &[0xFF, 0xD8]);
-                assert!(img.width <= 1600 && img.width > 0);
+                assert!(img.width <= 3200 && img.width > 0);
                 assert!(img.jpeg.len() <= 4 * 1024 * 1024);
                 println!("captured {}x{} in {} KB", img.width, img.height, img.jpeg.len() / 1024);
             }

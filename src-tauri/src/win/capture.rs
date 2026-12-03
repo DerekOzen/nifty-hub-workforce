@@ -1,42 +1,37 @@
-//! Captures the monitor the cursor is on with GDI, scales to at most 1600 px wide and encodes
-//! JPEG quality 60.
+//! Captures every screen at once with GDI (the whole virtual desktop, laid out the way Windows
+//! arranges the screens), then encodes it with the shared settings.
 
 use agent_core::CapturedImage;
 use anyhow::{bail, Context};
 use std::ffi::c_void;
-use windows::Win32::Foundation::POINT;
+use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Gdi::{
-    BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, GetMonitorInfoW, MonitorFromPoint, ReleaseDC,
-    SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CAPTUREBLT, DIB_RGB_COLORS, MONITORINFO, MONITOR_DEFAULTTONEAREST, SRCCOPY,
+    BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SelectObject, BITMAPINFO,
+    BITMAPINFOHEADER, BI_RGB, CAPTUREBLT, DIB_RGB_COLORS, SRCCOPY,
 };
 use windows::Win32::UI::HiDpi::{SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
-use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CMONITORS, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN};
 
-pub fn capture_cursor_monitor() -> anyhow::Result<CapturedImage> {
-    let (w, h, bgra) = unsafe { grab()? };
+pub fn capture_all_screens() -> anyhow::Result<CapturedImage> {
+    let (w, h, bgra, screens) = unsafe { grab()? };
     let mut rgb = Vec::with_capacity((w * h * 3) as usize);
     for px in bgra.chunks_exact(4) {
         rgb.extend_from_slice(&[px[2], px[1], px[0]]);
     }
     let img = image::RgbImage::from_raw(w, h, rgb).context("bad capture buffer")?;
-    crate::imaging::encode(img)
+    crate::imaging::encode(img, screens)
 }
 
-unsafe fn grab() -> anyhow::Result<(u32, u32, Vec<u8>)> {
+unsafe fn grab() -> anyhow::Result<(u32, u32, Vec<u8>, usize)> {
     // Physical pixels, whatever the display scaling.
     let _ = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    let mut pt = POINT::default();
-    GetCursorPos(&mut pt)?;
-    let mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
-    let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-    if !GetMonitorInfoW(mon, &mut mi).as_bool() {
-        bail!("GetMonitorInfo failed");
+    let screens = GetSystemMetrics(SM_CMONITORS).max(1) as usize;
+    let (left, top) = (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN));
+    let (w, h) = (GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
+    if w <= 0 || h <= 0 || w > 32768 || h > 16384 {
+        bail!("unexpected desktop size {w}x{h}");
     }
-    let r = mi.rcMonitor;
-    let (w, h) = (r.right - r.left, r.bottom - r.top);
-    if w <= 0 || h <= 0 || w > 16384 || h > 16384 {
-        bail!("unexpected monitor size {w}x{h}");
-    }
+    let r = RECT { left, top, right: left + w, bottom: top + h };
 
     let screen = GetDC(None);
     if screen.is_invalid() {
@@ -71,7 +66,7 @@ unsafe fn grab() -> anyhow::Result<(u32, u32, Vec<u8>)> {
     if lines == 0 {
         bail!("GetDIBits returned no data");
     }
-    Ok((w as u32, h as u32, buf))
+    Ok((w as u32, h as u32, buf, screens))
 }
 
 /// Windows needs no screen-capture permission.

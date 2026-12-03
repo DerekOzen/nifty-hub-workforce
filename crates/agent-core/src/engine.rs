@@ -856,7 +856,6 @@ impl<T: Transport, P: Platform> Agent<T, P> {
             height: img.height,
             jpeg_base64: base64::engine::general_purpose::STANDARD.encode(&img.jpeg),
         };
-        self.platform.notify("Screenshot taken", "Nifty Hub Workforce just captured your screen.");
         match self.store.push_screenshot(&local, &shot, now) {
             Ok(()) => {
                 if let Ok(d) = self.store.enforce_caps(now) {

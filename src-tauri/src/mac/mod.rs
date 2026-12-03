@@ -48,8 +48,8 @@ mod tests {
             println!("no Screen Recording permission on this machine; skipping capture");
             return;
         }
-        let img = super::capture::capture_cursor_monitor().unwrap();
+        let img = super::capture::capture_all_screens().unwrap();
         assert_eq!(&img.jpeg[..2], &[0xFF, 0xD8]);
-        assert!(img.width <= 1600);
+        assert!(img.width <= 3200);
     }
 }

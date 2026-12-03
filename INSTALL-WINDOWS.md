@@ -22,8 +22,8 @@ works once and expires after 24 hours.
 hours), grey = clocked off, red = offline or a problem.
 
 **What is recorded, only while you are clocked on:** which apps you use, the names of websites (never
-full addresses), and a screenshot every few minutes with a notification each time. Nothing is
-recorded while you are clocked off or on a break. It never records what you type, passwords,
+full addresses), and frequent screenshots of all your screens. The icon's green dot shows when you
+are being recorded. Nothing is recorded while you are clocked off or on a break. It never records what you type, passwords,
 messages, your microphone or your camera.
 
 **Problems?**

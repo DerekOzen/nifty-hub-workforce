@@ -281,7 +281,7 @@ async fn acceptance_9_ten_minutes_gives_five_screenshots_and_matching_activity()
     assert!(domains.iter().all(|d| d == "example.com"), "{domains:?}");
     assert!(s.events.values().any(|e| e.kind == EventKind::Switch));
     drop(st);
-    assert_eq!(h.plat.0.lock().unwrap().1, 5, "a visible notification for every capture");
+    assert_eq!(h.plat.0.lock().unwrap().1, 0, "no pop-up per screenshot (the tray icon and clock-on notice cover it)");
 }
 
 #[tokio::test]
