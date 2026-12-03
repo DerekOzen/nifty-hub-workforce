@@ -290,6 +290,7 @@ async fn engine(mut agent: Agent<HttpTransport, WinPlatform>, mut rx: mpsc::Unbo
                         let r = agent.clock_on(now, None).await;
                         match (&r, reply.is_some()) {
                             (Ok(ClockOnResult::Started), _) => notify(&app, "Clocked on", "Activity and screenshots are being recorded until you clock off."),
+                            (Ok(ClockOnResult::NeedsAcknowledgement), _) => open_window(&app, Prompt::Policy),
                             (Err(m), false) => notify(&app, "Couldn't clock on", m),
                             _ => {}
                         }
@@ -388,6 +389,8 @@ fn publish(app: &AppHandle, st: &Status, prev: &mut Option<Status>) {
     let i = &shared.items;
     let who = st.employee_name.as_deref().filter(|n| !n.is_empty()).map(|n| format!("{n}: ")).unwrap_or_default();
     let _ = i.status.set_text(format!("{who}{label}"));
+    // Clickable only when something needs the employee (enrolment or the policy).
+    let _ = i.status.set_enabled(st.prompt.is_some());
     let _ = i.clock_on.set_text(if st.enrolled { "Clock on" } else { "Set up this computer..." });
     let _ = i.clock_on.set_enabled(!st.clocked_on);
     let _ = i.clock_off.set_enabled(st.clocked_on);
@@ -418,6 +421,11 @@ fn send(app: &AppHandle, cmd: Cmd) {
 fn on_menu(app: &AppHandle, id: &str) {
     let enrolled = current_status(app).map(|s| s.enrolled).unwrap_or(false);
     match id {
+        "status" => {
+            if let Some(p) = current_status(app).and_then(|s| s.prompt) {
+                open_window(app, p);
+            }
+        }
         "clock_on" if !enrolled => open_window(app, Prompt::Enroll),
         "clock_on" => send(app, Cmd::ClockOn { reply: None }),
         "clock_off" => send(app, Cmd::ClockOff),
