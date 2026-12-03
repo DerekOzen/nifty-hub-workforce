@@ -1,4 +1,4 @@
-name: Build Windows installer
+name: Build installers (Windows and Mac)
 
 on:
   push:

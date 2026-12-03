@@ -7,7 +7,7 @@ on, records which applications and websites are used and takes frequent screensh
 ## Getting the installer
 
 Every push to `main` builds `NiftyHubWorkforce-Setup-<version>.exe` on GitHub's Windows machines:
-**Actions → Build Windows installer → latest run → Artifacts**. Tagging a commit `v1.0.0` (and
+**Actions → Build installers (Windows and Mac) → latest run → Artifacts**. Tagging a commit `v1.0.0` (and
 so on) also attaches the installer to a GitHub Release. The build fails if the installer reaches
 50 MB, the Nifty Hub upload limit.
 
