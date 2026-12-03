@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["crates/agent-core", "src-tauri"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[profile.release]
+# Keep the installer small: the Nifty Hub upload cap is 50 MB.
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
