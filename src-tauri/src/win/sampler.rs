@@ -77,14 +77,23 @@ impl Sampler {
             let exe = file_name(&path).to_string();
             let app_name = self.app_name(&path, &exe);
             let lower = exe.to_ascii_lowercase();
-            let domain = if CHROMIUM_BROWSERS.contains(&lower.as_str()) {
-                self.uia.as_mut().and_then(|u| u.address(target, false))
+            let browser = if CHROMIUM_BROWSERS.contains(&lower.as_str()) {
+                Some(false)
             } else if FIREFOX_BROWSERS.contains(&lower.as_str()) {
-                self.uia.as_mut().and_then(|u| u.address(target, true))
+                Some(true)
             } else {
                 None
             };
-            Some(Foreground { app_name, app_identifier: exe, domain })
+            let (domain, domain_uncertain) = match (browser, self.uia.as_mut()) {
+                (Some(firefox), Some(u)) => match u.address(target, firefox) {
+                    Ok(d) => (d, false),
+                    Err(()) => (None, true),
+                },
+                // A browser we can't read at all: never assume it is safe to capture.
+                (Some(_), None) => (None, true),
+                (None, _) => (None, false),
+            };
+            Some(Foreground { app_name, app_identifier: exe, domain, domain_uncertain })
         }
     }
 
@@ -92,11 +101,20 @@ impl Sampler {
         if let Some(n) = self.names.get(path) {
             return n.clone();
         }
-        let name = file_description(path).unwrap_or_else(|| exe.trim_end_matches(".exe").trim_end_matches(".EXE").to_string());
+        let name = file_description(path).unwrap_or_else(|| exe.to_string());
+        let name = strip_exe(&name).to_string();
         if self.names.len() > 512 {
             self.names.clear();
         }
         self.names.insert(path.to_string(), name.clone());
+        name
+    }
+}
+
+fn strip_exe(name: &str) -> &str {
+    if name.len() > 4 && name[name.len() - 4..].eq_ignore_ascii_case(".exe") {
+        &name[..name.len() - 4]
+    } else {
         name
     }
 }

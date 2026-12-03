@@ -6,7 +6,6 @@
 //! bar has keyboard focus (the employee is typing in it) it is not read at all.
 
 use agent_core::domain::{self, DomainInfo};
-use std::collections::HashMap;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Variant::VARIANT;
@@ -20,7 +19,6 @@ pub struct Uia {
     chromium: IUIAutomationCondition,
     firefox: IUIAutomationCondition,
     cache: Option<(isize, IUIAutomationElement)>,
-    last: HashMap<isize, Option<DomainInfo>>,
 }
 
 impl Uia {
@@ -29,19 +27,25 @@ impl Uia {
             let automation: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
             let chromium = automation.CreatePropertyCondition(UIA_ClassNamePropertyId, &VARIANT::from("OmniboxViewViews"))?;
             let firefox = automation.CreatePropertyCondition(UIA_AutomationIdPropertyId, &VARIANT::from("urlbar-input"))?;
-            Ok(Self { automation, chromium, firefox, cache: None, last: HashMap::new() })
+            Ok(Self { automation, chromium, firefox, cache: None })
         }
     }
 
-    pub fn address(&mut self, hwnd: HWND, firefox: bool) -> Option<DomainInfo> {
+    /// `Ok(Some(domain))`, `Ok(None)` when the address isn't a recognisable site, or `Err(())`
+    /// when the current site can't be confirmed (address bar focused or unreadable).
+    pub fn address(&mut self, hwnd: HWND, firefox: bool) -> Result<Option<DomainInfo>, ()> {
         let key = hwnd.0 as isize;
         let el = match &self.cache {
             Some((k, e)) if *k == key => e.clone(),
             _ => {
                 let found = unsafe {
-                    let root = self.automation.ElementFromHandle(hwnd).ok()?;
+                    let root = self.automation.ElementFromHandle(hwnd).map_err(|_| ())?;
                     let cond = if firefox { &self.firefox } else { &self.chromium };
-                    root.FindFirst(TreeScope_Descendants, cond).ok()?
+                    // No address bar at all (an installed web app window, for example).
+                    match root.FindFirst(TreeScope_Descendants, cond) {
+                        Ok(e) => e,
+                        Err(_) => return Ok(None),
+                    }
                 };
                 self.cache = Some((key, found.clone()));
                 found
@@ -49,7 +53,8 @@ impl Uia {
         };
         let focused = unsafe { el.CurrentHasKeyboardFocus().map(|b| b.as_bool()).unwrap_or(true) };
         if focused {
-            return self.last.get(&key).cloned().flatten();
+            // The employee is typing in the address bar: what it shows is not the open site.
+            return Err(());
         }
         let value = unsafe {
             el.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId).and_then(|p| p.CurrentValue())
@@ -58,15 +63,11 @@ impl Uia {
             Ok(bstr) => {
                 let info = domain::parse_address(&bstr.to_string());
                 drop(bstr);
-                if self.last.len() > 256 {
-                    self.last.clear();
-                }
-                self.last.insert(key, info.clone());
-                info
+                Ok(info)
             }
             Err(_) => {
                 self.cache = None;
-                None
+                Err(())
             }
         }
     }

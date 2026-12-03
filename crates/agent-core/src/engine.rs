@@ -36,6 +36,10 @@ pub struct Foreground {
     pub app_identifier: String,
     /// Already reduced from the address bar; the raw value never reaches the engine.
     pub domain: Option<DomainInfo>,
+    /// A browser whose current site can't be confirmed right now (e.g. the employee is typing
+    /// in the address bar). Activity is recorded as the browser only and no screenshot is taken,
+    /// because an excluded site can't be ruled out.
+    pub domain_uncertain: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -825,7 +829,7 @@ impl<T: Transport, P: Platform> Agent<T, P> {
             && open
             && acked
             && !sample.locked
-            && sample.foreground.as_ref().map(|fg| !self.excluded(fg, p)).unwrap_or(false)
+            && sample.foreground.as_ref().map(|fg| !fg.domain_uncertain && !self.excluded(fg, p)).unwrap_or(false)
     }
 
     fn capture(&mut self, now: DateTime<Utc>, sample: &Sample) {

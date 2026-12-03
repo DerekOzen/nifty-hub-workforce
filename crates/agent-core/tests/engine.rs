@@ -189,14 +189,14 @@ fn t0() -> DateTime<Utc> {
 
 fn chrome(url: &str) -> Sample {
     Sample {
-        foreground: Some(Foreground { app_name: "Google Chrome".into(), app_identifier: "chrome.exe".into(), domain: parse_address(url) }),
+        foreground: Some(Foreground { app_name: "Google Chrome".into(), app_identifier: "chrome.exe".into(), domain: parse_address(url), domain_uncertain: false }),
         idle_seconds: 0,
         locked: false,
     }
 }
 
 fn app(name: &str, exe: &str) -> Sample {
-    Sample { foreground: Some(Foreground { app_name: name.into(), app_identifier: exe.into(), domain: None }), idle_seconds: 0, locked: false }
+    Sample { foreground: Some(Foreground { app_name: name.into(), app_identifier: exe.into(), domain: None, domain_uncertain: false }), idle_seconds: 0, locked: false }
 }
 
 impl H {
@@ -538,4 +538,21 @@ fn agent_futures_are_send<T: Transport + 'static, P: Platform + 'static>(a: &mut
 #[allow(dead_code)]
 fn real_transport_agent_is_send(a: &mut Agent<agent_core::transport::HttpTransport, Plat>) {
     agent_futures_are_send(a);
+}
+
+#[tokio::test]
+async fn no_screenshot_while_the_browser_site_cannot_be_confirmed() {
+    let mut h = H::enrolled().await;
+    h.clock_on().await;
+    let typing = Sample {
+        foreground: Some(Foreground { app_name: "Google Chrome".into(), app_identifier: "chrome.exe".into(), domain: None, domain_uncertain: true }),
+        idle_seconds: 0,
+        locked: false,
+    };
+    h.run(300, &typing).await;
+    h.agent.clock_off(h.now, "clock_out").await;
+    assert_eq!(h.plat.0.lock().unwrap().0, 0, "never captured while the site is unknown");
+    let evs = h.events();
+    assert!(evs.iter().all(|e| e.domain.is_empty() && e.app_name == "Google Chrome"));
+    assert_eq!(h.total(EventKind::Application), 300, "time is still counted, as the browser only");
 }
