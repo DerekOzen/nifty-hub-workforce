@@ -24,7 +24,11 @@ pub fn parse_address(raw: &str) -> Option<DomainInfo> {
         }
         s.to_string()
     } else {
-        // Chromium hides the scheme. Values like `about:blank` or `mailto:x` fail to parse below.
+        // Chromium hides the scheme. A scheme-less value never legitimately holds user info, so
+        // `mailto:a@b.com` and friends are rejected rather than mistaken for a host.
+        if s.contains('@') {
+            return None;
+        }
         format!("https://{s}")
     };
     let url = url::Url::parse(&with_scheme).ok()?;
