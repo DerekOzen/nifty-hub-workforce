@@ -13,9 +13,9 @@ so on) also attaches the installer to a GitHub Release. The build fails if the i
 
 To release a new version, bump `version` in `src-tauri/tauri.conf.json` and `Cargo.toml`.
 
-## Install note for staff
+## Install guides for staff
 
-See [INSTALL-NOTE.md](INSTALL-NOTE.md).
+Step-by-step guides for staff: [Windows](INSTALL-WINDOWS.md) and [Mac](INSTALL-MAC.md).
 
 ## How it is built
 
