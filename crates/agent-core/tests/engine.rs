@@ -519,3 +519,23 @@ async fn outside_working_hours_pauses_collection() {
     assert!(h.events().is_empty());
     assert_eq!(h.plat.0.lock().unwrap().0, 0);
 }
+
+/// Compile-time check: the app runs the agent on a multi-threaded runtime, so its futures must be Send.
+#[allow(dead_code)]
+fn agent_futures_are_send<T: Transport + 'static, P: Platform + 'static>(a: &mut Agent<T, P>) {
+    fn is_send<F: Send>(_: F) {}
+    let now = Utc::now();
+    is_send(a.tick(now, 1, Sample::default()));
+    is_send(a.clock_on(now, None));
+    is_send(a.clock_off(now, "clock_out"));
+    is_send(a.enroll("WF-X", "PC", now));
+    is_send(a.accept_policy(now));
+    is_send(a.on_suspend(now));
+    is_send(a.on_os_session_end(now));
+    is_send(a.start(now));
+}
+
+#[allow(dead_code)]
+fn real_transport_agent_is_send(a: &mut Agent<agent_core::transport::HttpTransport, Plat>) {
+    agent_futures_are_send(a);
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Monitoring policy</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><img src="icon.png" alt=""><h1>Please read and accept the monitoring policy</h1></header>
+  <main>
+    <p class="muted">Nothing is recorded until you accept. <span id="version"></span></p>
+    <div id="text" class="box policy">Loading...</div>
+    <div id="msg" class="msg" role="status"></div>
+  </main>
+  <footer>
+    <button id="decline">Not now</button>
+    <button id="accept" class="primary" disabled>I accept</button>
+  </footer>
+  <script src="app.js"></script>
+  <script src="policy.js"></script>
+</body>
+</html>
