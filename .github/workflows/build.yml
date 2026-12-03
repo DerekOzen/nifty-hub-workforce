@@ -69,7 +69,7 @@ jobs:
 
   macos:
     name: macOS build and installer
-    runs-on: macos-latest
+    runs-on: macos-14
     env:
       # Signing and notarisation turn on automatically once these secrets exist (Apple Developer
       # account). Without them the app is ad-hoc signed and staff use "Open Anyway" once.
