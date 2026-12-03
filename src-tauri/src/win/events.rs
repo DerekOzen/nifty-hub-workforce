@@ -30,6 +30,8 @@ pub type Forward = Box<dyn Fn(OsEvent, Option<SyncSender<()>>) + Send + Sync>;
 
 static FORWARD: OnceLock<Forward> = OnceLock::new();
 pub static LOCKED: AtomicBool = AtomicBool::new(false);
+/// Set when the OS is shutting down, so the tray app may exit (used on macOS; never set here).
+pub static ALLOW_EXIT: AtomicBool = AtomicBool::new(false);
 
 fn send(ev: OsEvent) {
     if let Some(f) = FORWARD.get() {

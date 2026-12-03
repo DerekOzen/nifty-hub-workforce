@@ -1,19 +1,27 @@
 // No console window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod app;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
+mod imaging;
+#[cfg(any(windows, target_os = "macos"))]
 mod logger;
-#[cfg(windows)]
-mod win;
 
+// Each platform module exposes the same API: capture, events, sampler, secrets, system.
 #[cfg(windows)]
+#[path = "win/mod.rs"]
+mod os;
+#[cfg(target_os = "macos")]
+#[path = "mac/mod.rs"]
+mod os;
+
+#[cfg(any(windows, target_os = "macos"))]
 fn main() {
     app::run();
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn main() {
-    eprintln!("Nifty Hub Workforce runs on Windows only. The shared logic lives in crates/agent-core.");
+    eprintln!("Nifty Hub Workforce runs on Windows and macOS. The shared logic lives in crates/agent-core.");
 }

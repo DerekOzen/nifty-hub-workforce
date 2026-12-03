@@ -61,8 +61,9 @@ pub struct HttpTransport {
 
 impl HttpTransport {
     pub fn new(endpoint: impl Into<String>, agent_version: &str) -> anyhow::Result<Self> {
+        let os = if cfg!(target_os = "macos") { "macOS" } else { "Windows" };
         let client = reqwest::Client::builder()
-            .user_agent(format!("NiftyHubWorkforce/{agent_version} (Windows)"))
+            .user_agent(format!("NiftyHubWorkforce/{agent_version} ({os})"))
             .connect_timeout(Duration::from_secs(15))
             .timeout(Duration::from_secs(60))
             .build()?;

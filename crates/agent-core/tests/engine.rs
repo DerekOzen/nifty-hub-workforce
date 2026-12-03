@@ -204,7 +204,7 @@ impl H {
         let fake = Fake::new(t0());
         let plat = Plat::default();
         let store = Store::open_in_memory(Cipher::new(&Cipher::random_key())).unwrap();
-        let info = DeviceInfo { device_name: "TEST-PC".into(), os_version: "Windows 11 23H2".into(), agent_version: "1.0.0".into() };
+        let info = DeviceInfo { platform: "windows".into(), device_name: "TEST-PC".into(), os_version: "Windows 11 23H2".into(), agent_version: "1.0.0".into() };
         let agent = Agent::new(fake.clone(), plat.clone(), store, info, None);
         let mut h = H { agent, fake, plat, now: t0() };
         h.agent.start(h.now).await;

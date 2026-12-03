@@ -5,6 +5,7 @@ use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VAL
 use winreg::RegKey;
 
 pub const BUNDLE_ID: &str = "ai.niftyhub.workforce";
+pub const PLATFORM: &str = "windows";
 pub const RUN_VALUE: &str = "NiftyHubWorkforce";
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -50,3 +51,6 @@ pub fn disable_autostart() {
         let _ = k.delete_value(RUN_VALUE);
     }
 }
+
+/// Nothing extra to remove on Windows: the uninstaller removes the program files.
+pub fn remove_app_files() {}

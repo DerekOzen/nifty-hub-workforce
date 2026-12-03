@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Menu-bar app: no Dock icon. -->
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Nifty Hub Workforce reads only the website name of your current browser tab while you are clocked on. It never reads page content, passwords or what you type.</string>
+  <key>NSScreenCaptureUsageDescription</key>
+  <string>Nifty Hub Workforce takes a screenshot every few minutes while you are clocked on, with a notification each time.</string>
+</dict>
+</plist>

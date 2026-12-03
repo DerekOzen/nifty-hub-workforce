@@ -80,3 +80,6 @@ pub fn load_or_create_key(path: &Path) -> anyhow::Result<([u8; 32], bool)> {
     std::fs::write(path, sealed)?;
     Ok((key, true))
 }
+
+/// The Windows queue key is a DPAPI-wrapped file in the data folder, removed with that folder.
+pub fn delete_queue_key() {}

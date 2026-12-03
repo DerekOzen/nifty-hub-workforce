@@ -1,8 +1,8 @@
 //! Tray app: wires the platform-independent agent to Windows, the tray menu and the small
 //! enrolment / policy / quit windows.
 
-use crate::win::events::{self, OsEvent, LOCKED};
-use crate::win::{capture, sampler::Sampler, secrets, system};
+use crate::os::events::{self, OsEvent, ALLOW_EXIT, LOCKED};
+use crate::os::{capture, sampler::Sampler, secrets, system};
 use agent_core::crypto::Cipher;
 use agent_core::store::Store;
 use agent_core::transport::HttpTransport;
@@ -111,6 +111,7 @@ pub fn run() {
             accept_policy,
             decline_policy,
             quit_choice,
+            uninstall_app,
             close_window
         ])
         .setup(move |app| {
@@ -127,7 +128,7 @@ pub fn run() {
         .run(|_app, event| {
             // Closing the last small window must not quit the tray app.
             if let RunEvent::ExitRequested { api, code, .. } = event {
-                if code.is_none() {
+                if code.is_none() && !ALLOW_EXIT.load(Ordering::SeqCst) {
                     api.prevent_exit();
                 }
             }
@@ -137,6 +138,7 @@ pub fn run() {
 /// Removes everything this app stores: token, encrypted queue, key, logs, launch-at-sign-in.
 fn cleanup_local_data() {
     secrets::delete_token();
+    secrets::delete_queue_key();
     system::disable_autostart();
     let dir = system::data_dir();
     for _ in 0..10 {
@@ -145,6 +147,7 @@ fn cleanup_local_data() {
         }
         std::thread::sleep(Duration::from_millis(300));
     }
+    system::remove_app_files();
 }
 
 fn open_store() -> anyhow::Result<Store> {
@@ -170,6 +173,12 @@ fn open_store() -> anyhow::Result<Store> {
 }
 
 fn setup(app: &AppHandle) -> anyhow::Result<()> {
+    // macOS: a menu-bar app, no Dock icon.
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    }
+
     // Tray
     let items = TrayItems {
         status: MenuItem::with_id(app, "status", "Nifty Hub Workforce", false, None::<&str>)?,
@@ -186,6 +195,13 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         app,
         &[&items.status, &sep1, &items.clock_on, &items.clock_off, &items.start_break, &items.end_break, &sep2, &open_hub, &quit],
     )?;
+    // macOS has no uninstaller, so the app removes itself and all its data from the menu.
+    #[cfg(target_os = "macos")]
+    {
+        let sep3 = PredefinedMenuItem::separator(app)?;
+        let uninstall = MenuItem::with_id(app, "uninstall", "Uninstall Nifty Hub Workforce...", true, None::<&str>)?;
+        menu.append_items(&[&sep3, &uninstall])?;
+    }
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(Image::from_bytes(ICON_GREY)?)
         .tooltip("Nifty Hub Workforce")
@@ -200,7 +216,12 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
 
     let store = open_store()?;
     let token = secrets::load_token();
-    let info = DeviceInfo { device_name: system::computer_name(), os_version: system::os_version(), agent_version: AGENT_VERSION.into() };
+    let info = DeviceInfo {
+        platform: system::PLATFORM.into(),
+        device_name: system::computer_name(),
+        os_version: system::os_version(),
+        agent_version: AGENT_VERSION.into(),
+    };
     let transport = HttpTransport::new(agent_core::api::DEFAULT_ENDPOINT, AGENT_VERSION)?;
     let agent = Agent::new(transport, WinPlatform { app: app.clone() }, store, info, token.clone());
     if token.is_some() {
@@ -219,8 +240,8 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
                 // Clocked off or on a break: don't look at the foreground window at all.
                 Sample {
                     foreground: None,
-                    idle_seconds: crate::win::sampler::idle_seconds(),
-                    locked: locked || !crate::win::sampler::input_desktop_is_default(),
+                    idle_seconds: crate::os::sampler::idle_seconds(),
+                    locked: locked || crate::os::sampler::is_locked(),
                 }
             };
             sample_tx.send_replace(s);
@@ -289,7 +310,10 @@ async fn engine(mut agent: Agent<HttpTransport, WinPlatform>, mut rx: mpsc::Unbo
                     Cmd::ClockOn { reply } => {
                         let r = agent.clock_on(now, None).await;
                         match (&r, reply.is_some()) {
-                            (Ok(ClockOnResult::Started), _) => notify(&app, "Clocked on", "Activity and screenshots are being recorded until you clock off."),
+                            (Ok(ClockOnResult::Started), _) => {
+                                notify(&app, "Clocked on", "Activity and screenshots are being recorded until you clock off.");
+                                check_capture_permission(&app);
+                            }
                             (Ok(ClockOnResult::NeedsAcknowledgement), _) => open_window(&app, Prompt::Policy),
                             (Err(m), false) => notify(&app, "Couldn't clock on", m),
                             _ => {}
@@ -310,6 +334,7 @@ async fn engine(mut agent: Agent<HttpTransport, WinPlatform>, mut rx: mpsc::Unbo
                         let _ = reply.send(r);
                         if started {
                             notify(&app, "Clocked on", "Activity and screenshots are being recorded until you clock off.");
+                            check_capture_permission(&app);
                         }
                     }
                     Cmd::DeclinePolicy => agent.decline_policy(),
@@ -355,6 +380,18 @@ async fn engine(mut agent: Agent<HttpTransport, WinPlatform>, mut rx: mpsc::Unbo
     if uninstalling {
         cleanup_local_data();
         app.exit(0);
+    }
+}
+
+/// macOS asks once for Screen Recording. Until it is allowed, screenshots are skipped.
+fn check_capture_permission(app: &AppHandle) {
+    if !capture::has_permission() {
+        capture::request_permission();
+        notify(
+            app,
+            "Screen Recording permission needed",
+            "Open System Settings > Privacy & Security > Screen Recording and turn on Nifty Hub Workforce.",
+        );
     }
 }
 
@@ -431,6 +468,7 @@ fn on_menu(app: &AppHandle, id: &str) {
         "clock_off" => send(app, Cmd::ClockOff),
         "start_break" => send(app, Cmd::StartBreak),
         "end_break" => send(app, Cmd::EndBreak),
+        "uninstall" => open_named(app, "uninstall", "uninstall.html", "Uninstall Nifty Hub Workforce", 440.0, 260.0),
         "open_hub" => {
             let _ = app.opener().open_url(HUB_URL, None::<&str>);
         }
@@ -549,6 +587,11 @@ async fn quit_choice(app: AppHandle, state: State<'_, Shared>, choice: String) -
         }
         _ => Ok(()),
     }
+}
+
+#[tauri::command]
+async fn uninstall_app(state: State<'_, Shared>) -> Result<(), String> {
+    state.tx.send(Cmd::Uninstall).map_err(|_| "The agent isn't running.".to_string())
 }
 
 #[tauri::command]

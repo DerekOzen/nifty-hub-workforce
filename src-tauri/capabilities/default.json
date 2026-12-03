@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Enrolment, policy and quit windows",
-  "windows": ["enroll", "policy", "quit"],
+  "windows": ["enroll", "policy", "quit", "uninstall"],
   "permissions": ["core:default"]
 }

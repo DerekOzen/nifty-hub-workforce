@@ -25,6 +25,8 @@ const DEFAULT_WORK_LOCATION: &str = "office";
 
 #[derive(Debug, Clone)]
 pub struct DeviceInfo {
+    /// "windows" or "macos".
+    pub platform: String,
     pub device_name: String,
     pub os_version: String,
     pub agent_version: String,
@@ -435,7 +437,7 @@ impl<T: Transport, P: Platform> Agent<T, P> {
         let req = Request::Enroll {
             enrollment_code: code,
             device_name: device_name.clone(),
-            platform: "windows".into(),
+            platform: self.info.platform.clone(),
             os_version: self.info.os_version.clone(),
             agent_version: self.info.agent_version.clone(),
         };

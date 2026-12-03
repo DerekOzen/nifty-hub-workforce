@@ -123,6 +123,11 @@ fn file_name(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
 }
 
+/// Lock screen, sign-in screen or a UAC prompt is showing.
+pub fn is_locked() -> bool {
+    !input_desktop_is_default()
+}
+
 pub fn idle_seconds() -> u64 {
     unsafe {
         let mut lii = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };

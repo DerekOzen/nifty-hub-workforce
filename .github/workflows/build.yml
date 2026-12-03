@@ -66,3 +66,67 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.exe
+
+  macos:
+    name: macOS build and installer
+    runs-on: macos-latest
+    env:
+      # Signing and notarisation turn on automatically once these secrets exist (Apple Developer
+      # account). Without them the app is ad-hoc signed and staff use "Open Anyway" once.
+      HAS_APPLE_SIGNING: ${{ secrets.APPLE_CERTIFICATE != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+
+      - name: Core tests on macOS
+        run: cargo test -p agent-core
+
+      - name: macOS integration tests (Keychain, sampler, capture)
+        run: cargo test -p nifty-hub-workforce -- --nocapture --test-threads=1
+
+      - name: Build installer (signed and notarised)
+        if: env.HAS_APPLE_SIGNING == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npx tauri build --target universal-apple-darwin --bundles dmg
+
+      - name: Build installer (ad-hoc signed)
+        if: env.HAS_APPLE_SIGNING != 'true'
+        run: npx tauri build --target universal-apple-darwin --bundles dmg
+
+      - name: Name and size-check the installer
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          src=$(ls target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -1)
+          mkdir -p dist
+          dest="dist/NiftyHubWorkforce-$version.dmg"
+          cp "$src" "$dest"
+          bytes=$(stat -f%z "$dest")
+          mb=$(echo "scale=2; $bytes/1048576" | bc)
+          echo "Installer: $dest ($mb MB)"
+          if [ "$bytes" -ge 52428800 ]; then echo "Installer is over the 50 MB Nifty Hub upload limit"; exit 1; fi
+          echo "### Mac installer ready: NiftyHubWorkforce-$version.dmg ($mb MB)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NiftyHubWorkforce-Mac
+          path: dist/*.dmg
+          if-no-files-found: error
+
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.dmg

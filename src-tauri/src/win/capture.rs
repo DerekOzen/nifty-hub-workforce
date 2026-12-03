@@ -12,30 +12,14 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::HiDpi::{SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
-pub const MAX_WIDTH: u32 = 1600;
-pub const JPEG_QUALITY: u8 = 60;
-const HARD_CAP: usize = 4 * 1024 * 1024;
-
 pub fn capture_cursor_monitor() -> anyhow::Result<CapturedImage> {
     let (w, h, bgra) = unsafe { grab()? };
     let mut rgb = Vec::with_capacity((w * h * 3) as usize);
     for px in bgra.chunks_exact(4) {
         rgb.extend_from_slice(&[px[2], px[1], px[0]]);
     }
-    let mut img = image::RgbImage::from_raw(w, h, rgb).context("bad capture buffer")?;
-    if w > MAX_WIDTH {
-        let nh = ((h as u64 * MAX_WIDTH as u64) / w as u64).max(1) as u32;
-        img = image::imageops::resize(&img, MAX_WIDTH, nh, image::imageops::FilterType::Triangle);
-    }
-    let mut quality = JPEG_QUALITY;
-    loop {
-        let mut out = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality).encode_image(&img)?;
-        if out.len() <= HARD_CAP || quality <= 30 {
-            return Ok(CapturedImage { jpeg: out, width: img.width(), height: img.height() });
-        }
-        quality -= 15;
-    }
+    let img = image::RgbImage::from_raw(w, h, rgb).context("bad capture buffer")?;
+    crate::imaging::encode(img)
 }
 
 unsafe fn grab() -> anyhow::Result<(u32, u32, Vec<u8>)> {
@@ -89,3 +73,9 @@ unsafe fn grab() -> anyhow::Result<(u32, u32, Vec<u8>)> {
     }
     Ok((w as u32, h as u32, buf))
 }
+
+/// Windows needs no screen-capture permission.
+pub fn has_permission() -> bool {
+    true
+}
+pub fn request_permission() {}

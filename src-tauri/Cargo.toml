@@ -47,3 +47,13 @@ windows = { version = "0.62", features = [
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+core-foundation = "0.10"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+keyring = { version = "3", features = ["apple-native"] }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["block2", "NSWorkspace", "NSRunningApplication"] }
+objc2-foundation = { version = "0.3", features = ["block2", "NSNotification", "NSOperation", "NSString", "NSURL"] }
+xcap = "0.9"
