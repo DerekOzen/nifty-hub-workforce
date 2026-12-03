@@ -39,3 +39,13 @@
     RMDir /r "$LOCALAPPDATA\${BUNDLEID}"
   ${EndIf}
 !macroend
+
+; The desktop shortcut is the first thing people see. Windows keeps its own icon
+; cache per shortcut, so a shortcut left behind by an earlier build can keep
+; showing the old artwork even after the exe beside it carries the new icon.
+; Point it at this build on every install and ask Windows to refresh the cache.
+!macro NSIS_HOOK_POSTINSTALL
+  Delete "$DESKTOP\${PRODUCTNAME}.lnk"
+  CreateShortCut "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "" "$INSTDIR\${MAINBINARYNAME}.exe" 0
+  nsExec::Exec 'ie4uinit.exe -show'
+!macroend
